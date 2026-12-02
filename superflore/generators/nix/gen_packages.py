@@ -33,7 +33,8 @@ _version_regex = re.compile(r"version\s*=\s*\"([^\"]*)\"")
 
 def regenerate_pkg(overlay, pkg: str, distro: DistributionFile,
                    preserve_existing: bool, tar_dir: str,
-                   sha256_cache: Dict[str, str]):
+                   sha256_cache: Dict[str, str],
+                   propagate_exec_depends: bool = True):
     all_pkgs = set(get_package_names(distro)[0])
 
     if pkg not in all_pkgs:
@@ -67,7 +68,8 @@ def regenerate_pkg(overlay, pkg: str, distro: DistributionFile,
             warn("Failed to extract previous package version")
 
     try:
-        current = NixPackage(pkg, distro, tar_dir, sha256_cache, all_pkgs)
+        current = NixPackage(pkg, distro, tar_dir, sha256_cache, all_pkgs,
+                             propagate_exec_depends)
     except Exception as e:
         err('Failed to generate derivation for package {}!'.format(pkg))
         raise e

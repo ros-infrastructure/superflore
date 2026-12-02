@@ -93,7 +93,8 @@ class NixExpression:
                  propagated_build_inputs: Set[str] = set(),
                  check_inputs: Set[str] = set(),
                  native_build_inputs: Set[str] = set(),
-                 propagated_native_build_inputs: Set[str] = set()
+                 propagated_native_build_inputs: Set[str] = set(),
+                 ros_exec_depends: Set[str] = set()
                  ) -> None:
         self.name = name
         self.version = version
@@ -114,6 +115,7 @@ class NixExpression:
         self.native_build_inputs = native_build_inputs
         self.propagated_native_build_inputs = \
             propagated_native_build_inputs
+        self.ros_exec_depends = ros_exec_depends
 
     @staticmethod
     def _to_nix_list(it: Iterable[str]) -> str:
@@ -144,7 +146,8 @@ class NixExpression:
                                         self.propagated_build_inputs |
                                         self.check_inputs |
                                         self.native_build_inputs |
-                                        self.propagated_native_build_inputs)))
+                                        self.propagated_native_build_inputs |
+                                        self.ros_exec_depends)))
                          ) + ' }:'
 
         ret += dedent('''
@@ -188,6 +191,13 @@ class NixExpression:
         if self.propagated_native_build_inputs:
             ret += "  propagatedNativeBuildInputs = {};\n".format(
                 self._to_nix_list(sorted(self.propagated_native_build_inputs)))
+
+        # passthru does not reach the derivation, so recording these does
+        # not change its hash. Environments can follow them to collect a
+        # runtime closure when exec_depends are not propagated.
+        if self.ros_exec_depends:
+            ret += "  passthru.rosExecDepends = {};\n".format(
+                self._to_nix_list(sorted(self.ros_exec_depends)))
 
         ret += dedent('''
           meta = {{

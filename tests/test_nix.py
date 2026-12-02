@@ -14,6 +14,7 @@
 
 import unittest
 
+from superflore.generators.nix.nix_expression import NixExpression
 from superflore.generators.nix.nix_expression import NixLicense
 
 class TestNixLicense(unittest.TestCase):
@@ -37,3 +38,23 @@ class TestNixLicense(unittest.TestCase):
     def test_escape_quote(self):
         l = NixLicense('some license with the "${" sequence');
         self.assertEqual(l.nix_code, r'"some-license-with-the-\"\${\"-sequence"')
+
+
+class TestNixExpression(unittest.TestCase):
+
+    def _text(self, **kwargs):
+        return NixExpression(
+            name='foo', version='1.0.0-r1',
+            src_url='https://example.com/foo.tar.gz', src_sha256='0' * 64,
+            description='Foo', licenses=[NixLicense('BSD')],
+            distro_name='rolling', build_type='ament_cmake',
+            **kwargs).get_text('Example', 'BSD')
+
+    def test_ros_exec_depends_in_passthru(self):
+        text = self._text(propagated_build_inputs={'bar'},
+                          ros_exec_depends={'baz', 'bar'})
+        self.assertIn('  passthru.rosExecDepends = [ bar baz ];\n', text)
+        self.assertIn('{ lib, buildRosPackage, fetchurl, bar, baz }:', text)
+
+    def test_no_ros_exec_depends(self):
+        self.assertNotIn('passthru', self._text())

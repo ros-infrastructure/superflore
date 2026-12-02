@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
+from functools import partial
 import os
 import sys
 
@@ -45,7 +47,16 @@ def main():
         help='location to store archived packages',
         type=str
     )
+    parser.add_argument(
+        '--propagate-exec-depends',
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help='put ROS exec_depends in propagatedBuildInputs (default); they '
+             'are recorded in passthru.rosExecDepends either way',
+    )
     args = parser.parse_args(sys.argv[1:])
+    regenerate = partial(
+        regenerate_pkg, propagate_exec_depends=args.propagate_exec_depends)
     pr_comment = args.pr_comment
     skip_keys = args.skip_keys or []
     selected_targets = None
@@ -131,7 +142,7 @@ def main():
                         continue
                     info("Regenerating package '%s'..." % pkg)
                     try:
-                        regenerate_pkg(
+                        regenerate(
                             overlay,
                             pkg,
                             get_distro(args.ros_distro),
@@ -159,7 +170,7 @@ def main():
                     generate_installers(
                         get_distro(distro),
                         overlay,
-                        regenerate_pkg,
+                        regenerate,
                         preserve_existing,
                         tar_dir,
                         sha256_cache,
