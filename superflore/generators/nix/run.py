@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
 import os
 import sys
 
@@ -21,6 +22,7 @@ from superflore.exceptions import NoGitHubAuthToken
 from superflore.generate_installers import generate_installers
 from superflore.generators.nix.gen_packages import regenerate_pkg, \
     regenerate_pkg_set
+from superflore.generators.nix.nix_package import NixGeneratorOptions
 from superflore.generators.nix.nix_ros_overlay import NixRosOverlay
 from superflore.parser import get_parser
 from superflore.TempfileManager import TempfileManager
@@ -45,7 +47,16 @@ def main():
         help='location to store archived packages',
         type=str
     )
+    parser.add_argument(
+        '--propagate-exec-depends',
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help='put ROS exec_depends in propagatedBuildInputs (default); they '
+             'are recorded in passthru.rosExecDepends either way',
+    )
     args = parser.parse_args(sys.argv[1:])
+    options = NixGeneratorOptions(
+        propagate_exec_depends=args.propagate_exec_depends)
     pr_comment = args.pr_comment
     skip_keys = args.skip_keys or []
     selected_targets = None
@@ -137,7 +148,8 @@ def main():
                             get_distro(args.ros_distro),
                             preserve_existing,
                             tar_dir,
-                            sha256_cache
+                            sha256_cache,
+                            options
                         )
                     except KeyError:
                         err("No package to satisfy key '%s'" % pkg)
@@ -163,6 +175,7 @@ def main():
                         preserve_existing,
                         tar_dir,
                         sha256_cache,
+                        options,
                         skip_keys=skip_keys,
                     )
                 for key in distro_broken.keys():

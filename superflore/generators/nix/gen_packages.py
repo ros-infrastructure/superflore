@@ -18,6 +18,7 @@ from typing import Dict, Iterable
 from rosdistro import DistributionFile
 from rosinstall_generator.distro import get_package_names
 from superflore.exceptions import UnresolvedDependency
+from superflore.generators.nix.nix_package import NixGeneratorOptions
 from superflore.generators.nix.nix_package import NixPackage
 from superflore.generators.nix.nix_package_set import NixPackageSet
 from superflore.utils import err
@@ -33,7 +34,8 @@ _version_regex = re.compile(r"version\s*=\s*\"([^\"]*)\"")
 
 def regenerate_pkg(overlay, pkg: str, distro: DistributionFile,
                    preserve_existing: bool, tar_dir: str,
-                   sha256_cache: Dict[str, str]):
+                   sha256_cache: Dict[str, str],
+                   options: NixGeneratorOptions = NixGeneratorOptions()):
     all_pkgs = set(get_package_names(distro)[0])
 
     if pkg not in all_pkgs:
@@ -67,7 +69,8 @@ def regenerate_pkg(overlay, pkg: str, distro: DistributionFile,
             warn("Failed to extract previous package version")
 
     try:
-        current = NixPackage(pkg, distro, tar_dir, sha256_cache, all_pkgs)
+        current = NixPackage(pkg, distro, tar_dir, sha256_cache, all_pkgs,
+                             options)
     except Exception as e:
         err('Failed to generate derivation for package {}!'.format(pkg))
         raise e

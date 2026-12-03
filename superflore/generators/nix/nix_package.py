@@ -3,6 +3,7 @@ import itertools
 import os
 import re
 import tarfile
+from dataclasses import dataclass
 from typing import Dict, Iterable, Set
 
 from rosdistro import DistributionFile
@@ -17,13 +18,24 @@ from superflore.utils import (download_file, get_distro_condition_context,
                               retry_on_exception, warn)
 
 
+@dataclass(frozen=True)
+class NixGeneratorOptions:
+    """How derivations are generated; the defaults match nix-ros-overlay."""
+
+    # Put ROS exec_depends in propagatedBuildInputs. They are recorded in
+    # passthru.rosExecDepends either way.
+    propagate_exec_depends: bool = True
+
+
 class NixPackage:
     """
     Retrieves the required metadata to define a Nix package derivation.
     """
 
     def __init__(self, name: str, distro: DistributionFile, tar_dir: str,
-                 sha256_cache: Dict[str, str], all_pkgs: Set[str]) -> None:
+                 sha256_cache: Dict[str, str], all_pkgs: Set[str],
+                 options: NixGeneratorOptions = NixGeneratorOptions()
+                 ) -> None:
         self.distro = distro
         self._all_pkgs = all_pkgs
 
@@ -100,8 +112,17 @@ class NixPackage:
         # two cases, so they are added to both, which generally works fine.
         build_inputs = set(self._resolve_dependencies(
             build_deps | buildtool_deps))
+        ros_exec_deps = {d for d in exec_deps if d in self._all_pkgs}
+        if options.propagate_exec_depends:
+            propagated_deps = exec_deps
+        else:
+            # Non-ROS exec_depends stay propagated. A ROS dependency needed
+            # both to build and to run is almost always re-exported, even
+            # when the package forgot to say so with <depend>.
+            propagated_deps = (exec_deps - ros_exec_deps) | \
+                (build_deps & ros_exec_deps)
         propagated_build_inputs = self._resolve_dependencies(
-            exec_deps | build_export_deps | buildtool_export_deps)
+            propagated_deps | build_export_deps | buildtool_export_deps)
         build_inputs -= propagated_build_inputs
 
         check_inputs = self._resolve_dependencies(test_deps)
@@ -122,7 +143,8 @@ class NixPackage:
             build_inputs=build_inputs,
             propagated_build_inputs=propagated_build_inputs,
             check_inputs=check_inputs,
-            native_build_inputs=native_build_inputs)
+            native_build_inputs=native_build_inputs,
+            ros_exec_depends=self._resolve_dependencies(ros_exec_deps))
 
     def _resolve_dependencies(self, deps: Iterable[str]) -> Set[str]:
         return set(itertools.chain.from_iterable(
