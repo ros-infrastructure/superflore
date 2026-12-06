@@ -57,6 +57,7 @@ yocto_releases = {
     'whinlatter': '5.3',
     'wrynose': '6.0',
     'blacksail': '6.1',
+    'garburn': '6.2',
 }
 
 
